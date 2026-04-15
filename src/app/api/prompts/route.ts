@@ -9,6 +9,28 @@ import { generatePromptSlug } from "@/lib/slug";
 import { checkPromptQuality } from "@/lib/ai/quality-check";
 import { isSimilarContent, normalizeContent } from "@/lib/similarity";
 
+const DEFAULT_PUBLIC_PROMPTS_PAGE = 1;
+const DEFAULT_PUBLIC_PROMPTS_PER_PAGE = 24;
+const MAX_PUBLIC_PROMPTS_PAGE = 10000;
+const MAX_PUBLIC_PROMPTS_PER_PAGE = 100;
+
+const paginationSchema = z.object({
+  page: z.coerce.number().int().positive().max(MAX_PUBLIC_PROMPTS_PAGE).catch(DEFAULT_PUBLIC_PROMPTS_PAGE),
+  perPage: z.coerce.number().int().positive().max(MAX_PUBLIC_PROMPTS_PER_PAGE).catch(DEFAULT_PUBLIC_PROMPTS_PER_PAGE),
+});
+
+export function parsePublicPromptPagination(searchParams: URLSearchParams) {
+  const result = paginationSchema.parse({
+    page: searchParams.get("page"),
+    perPage: searchParams.get("perPage"),
+  });
+
+  return {
+    page: result.page,
+    perPage: result.perPage,
+  };
+}
+
 const promptSchema = z.object({
   title: z.string().min(1).max(200),
   description: z.string().max(500).optional(),
@@ -309,8 +331,7 @@ export async function POST(request: Request) {
 export async function GET(request: Request) {
   try {
     const { searchParams } = new URL(request.url);
-    const page = parseInt(searchParams.get("page") || "1");
-    const perPage = parseInt(searchParams.get("perPage") || "24");
+    const { page, perPage } = parsePublicPromptPagination(searchParams);
     const type = searchParams.get("type");
     const categoryId = searchParams.get("category");
     const tag = searchParams.get("tag");
